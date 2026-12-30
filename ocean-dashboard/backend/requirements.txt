@@ -1,0 +1,10 @@
+copernicusmarine
+xarray
+netCDF4
+zarr
+dask
+numpy
+fastapi
+uvicorn
+python-multipart
+mysql-connector-python

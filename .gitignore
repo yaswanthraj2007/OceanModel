@@ -1,0 +1,55 @@
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets.*
+.copernicusmarine-credentials
+.copernicusmarine/
+
+# Ocean data (large; download from Copernicus Marine, see README.md)
+sample_data/
+data/
+*.nc
+*.nc4
+*.zarr/
+*.grib
+*.grib2
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+*.sql.gz
+*.dump
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Logs
+logs/
+*.log
+
+# Editors, tools and operating system
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+desktop.ini

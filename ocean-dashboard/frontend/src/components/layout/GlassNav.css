@@ -1,0 +1,55 @@
+.glass-nav-wrap { perspective: 900px; }
+
+.glass-nav {
+  --glow: #7dd3fc;                       /* light blue in dark mode */
+  --glass: rgba(15, 38, 56, .45);
+  --edge: rgba(255, 255, 255, .16);
+  --ink: #cfeaf5;
+  position: relative; display: flex; align-items: center; gap: 4px; padding: 6px;
+  border-radius: 999px; background: var(--glass); border: 1px solid var(--edge);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .18);
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .25s ease-out;
+  transform-style: preserve-3d;
+}
+html:not(.dark) .glass-nav {
+  --glow: #fbbf24;                       /* warm yellow in light mode */
+  --glass: rgba(255, 255, 255, .55);
+  --edge: rgba(15, 23, 42, .1);
+  --ink: #334155;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, .15), inset 0 1px 0 rgba(255, 255, 255, .8);
+}
+
+.glass-blob {
+  position: absolute; top: 6px; bottom: 6px; border-radius: 999px; pointer-events: none;
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--glow) 55%, transparent),
+    color-mix(in srgb, var(--glow) 18%, transparent));
+  box-shadow: 0 0 24px color-mix(in srgb, var(--glow) 45%, transparent),
+              inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+.nav-key {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px; border: 0; background: none; border-radius: 999px; cursor: pointer;
+  color: var(--ink); font: 600 14px/1 system-ui, sans-serif;
+  transition: color .2s, text-shadow .2s;
+}
+.nav-key svg {
+  width: 18px; height: 18px;
+  transition: transform .6s cubic-bezier(.3, 1.4, .4, 1), filter .2s;
+}
+.nav-key:hover svg, .nav-key.is-active svg { transform: rotateY(360deg); }   /* icon flip */
+
+.nav-key:hover, .nav-key.is-active { color: #fff; text-shadow: 0 0 12px var(--glow); }
+.nav-key:hover svg, .nav-key.is-active svg { filter: drop-shadow(0 0 6px var(--glow)); }
+html:not(.dark) .nav-key:hover, html:not(.dark) .nav-key.is-active { color: #713f12; }
+.nav-key:focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
+
+@media (max-width: 700px) { .nav-key span { display: none; } .nav-key { padding: 10px 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .glass-nav { transition: none; transform: none; }
+  .nav-key svg { transition: none; }
+}
