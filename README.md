@@ -157,28 +157,27 @@ The three files may miss a variable or a date; whatever needs it then shows "Not
 ```
 OceanModel/
 ├── sample_data/                    your downloaded NetCDF files (not in Git)
-├── ocean-dashboard/
-│   ├── backend/
-│   │   ├── server.py               API: upload and point requests, keeps the latest upload
-│   │   ├── ocean_data.py           reads the files, calculates the seabed, profiles and card values
-│   │   ├── config.py               settings for the optional offline database
-│   │   ├── db.py                   helpers to query that database
-│   │   ├── scripts/                build the Zarr/SQLite database, copy the summary to MySQL
-│   │   └── requirements.txt
-│   └── frontend/src/
-│       ├── App.jsx                 page layout, tabs, upload flow
-│       ├── components/ocean/       OceanViewer (3D page), PointSearch and MapView2D (flat maps)
-│       ├── components/dashboard/   page layout, file info, cards, point panel, locator map, upload
-│       └── lib/
-│           ├── store.js            the shared point, depth and variable
-│           ├── oceanScene.js       the 3D scene: camera, data layer, streaks, ship, ruler
-│           ├── terrain.js          land and seabed shape, colours, coastline
-│           ├── oceanMaterials.js   shaders: water surface, water body, caustics, rock
-│           ├── layers.js           depth zones
-│           ├── colormaps.js        colour scales
-│           ├── format.js           text for coordinates, depths and dates
-│           └── api.js              requests to the backend
-└── frontend/                       unused Vite starter template
+└── ocean-dashboard/
+    ├── backend/
+    │   ├── server.py               API: upload and point requests, keeps the latest upload
+    │   ├── ocean_data.py           reads the files, calculates the seabed, profiles and card values
+    │   ├── config.py               settings for the optional offline database
+    │   ├── db.py                   helpers to query that database
+    │   ├── scripts/                build the Zarr/SQLite database, copy the summary to MySQL
+    │   └── requirements.txt
+    └── frontend/src/
+        ├── App.jsx                 page layout, tabs, upload flow
+        ├── components/ocean/       OceanViewer (3D page), PointSearch and MapView2D (flat maps)
+        ├── components/dashboard/   page layout, file info, cards, point panel, locator map, upload
+        └── lib/
+            ├── store.js            the shared point, depth and variable
+            ├── oceanScene.js       the 3D scene: camera, data layer, streaks, ship, ruler
+            ├── terrain.js          land and seabed shape, colours, coastline
+            ├── oceanMaterials.js   shaders: water surface, water body, caustics, rock
+            ├── layers.js           depth zones
+            ├── colormaps.js        colour scales
+            ├── format.js           text for coordinates, depths and dates
+            └── api.js              requests to the backend
 ```
 
 The web app does not use `config.py`, `db.py`, `scripts/` or MySQL; it only needs `server.py`
