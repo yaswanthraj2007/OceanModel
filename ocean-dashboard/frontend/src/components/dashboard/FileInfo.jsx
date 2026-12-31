@@ -3,32 +3,27 @@ import { NOT_AVAILABLE, fmtDate, fmtLat, fmtLon } from "@/lib/format";
 
 const SLOT = { temperature: "Temperature", salinity: "Salinity", currents: "Currents" };
 
-function Item({ label, children }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs opacity-60">{label}</dt>
-      <dd className="text-sm">{children}</dd>
-    </div>
-  );
-}
-
+// One line about the upload; the long file names open on request.
 export default function FileInfo() {
   const { files, bounds: b, dates, datesDiffer } = useOcean((s) => s.data);
   return (
-    <dl className="panel grid gap-x-8 gap-y-3 px-5 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)]">
-      <Item label={files.length === 1 ? "File" : "Files"}>
-        {files.map((f) => (
-          <div key={f.slot} className="truncate" title={f.name}><span className="opacity-60">{SLOT[f.slot]}:</span> {f.name}</div>
-        ))}
-      </Item>
-      <Item label="Location">
-        {fmtLat(b.south, 1)} to {fmtLat(b.north, 1)}<br />{fmtLon(b.west, 1)} to {fmtLon(b.east, 1)}
-      </Item>
-      <Item label="Data date">
-        {dates.length ? fmtDate(dates[0]) : NOT_AVAILABLE}
-        {dates.length > 1 && <div className="text-xs opacity-60">First of {dates.length} dates in the file</div>}
-        {datesDiffer && <div className="text-xs text-amber-600 dark:text-amber-300">The three files have different dates</div>}
-      </Item>
-    </dl>
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-1 text-sm">
+      <span><span className="opacity-60">Date</span> <strong className="font-semibold">{dates.length ? fmtDate(dates[0]) : NOT_AVAILABLE}</strong>
+        {dates.length > 1 && <span className="opacity-60"> (first of {dates.length})</span>}
+      </span>
+      <span><span className="opacity-60">Area</span> {fmtLat(b.south, 1)} to {fmtLat(b.north, 1)}, {fmtLon(b.west, 1)} to {fmtLon(b.east, 1)}</span>
+      {datesDiffer && <span className="text-amber-700 dark:text-amber-300">The files have different dates</span>}
+      <details className="relative ml-auto">
+        <summary className="cursor-pointer rounded-lg px-2 py-1 opacity-80 hover:opacity-100">Source files ({files.length})</summary>
+        <dl className="absolute right-0 z-30 mt-1 w-max max-w-[calc(100vw-2rem)] rounded-xl border border-slate-900/15 bg-white p-4 shadow-xl dark:border-cyan-300/20 dark:bg-slate-900">
+          {files.map((f) => (
+            <div key={f.slot} className="py-1">
+              <dt className="text-xs opacity-60">{SLOT[f.slot]}</dt>
+              <dd className="break-all">{f.name}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </div>
   );
 }

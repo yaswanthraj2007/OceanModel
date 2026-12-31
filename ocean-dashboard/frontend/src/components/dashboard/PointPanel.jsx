@@ -18,7 +18,7 @@ function Icon({ d, color }) {
 
 // Small profile: the value runs left to right, depth runs down.
 function MiniProfile({ values, depths, at, color, label }) {
-  const w = 90, h = 72, p = 7;
+  const w = 88, h = 56, p = 6;
   const wet = values.map((v, i) => [v, i]).filter(([v]) => v != null);
   if (wet.length < 2) return null;
   const nums = wet.map(([v]) => v), lo = Math.min(...nums), hi = Math.max(...nums);
@@ -44,7 +44,7 @@ export default function PointPanel() {
   const depth = data.depths[at], band = bandOf(depth);
 
   return (
-    <section className="panel p-4" aria-busy={status === "loading"}>
+    <section className="p-4" aria-busy={status === "loading"}>
       <h3 className="text-base font-semibold">Selected point</h3>
       {!p && status === "loading" && (
         <div className="mt-3 space-y-3" role="status" aria-label="Loading the selected point">
@@ -63,7 +63,7 @@ export default function PointPanel() {
           {status === "ready" && message && <p role="status" className="mt-1 text-xs text-amber-700 dark:text-amber-300">{message}</p>}
           <p className="mt-1 text-xs opacity-70">Values at {fmtDepth(depth)} · water down to {fmtDepth(p.deepest)}</p>
           {depth > p.deepest && <p className="mt-2 text-sm">This depth is below the seabed here.</p>}
-          <div className="mt-3 space-y-3">
+          <div className="mt-3 space-y-2.5">
             {ROWS.map((r) => {
               const values = p.values[r.key], v = values?.[at];
               return (

@@ -19,6 +19,7 @@ export default function OceanViewer() {
   const [az, setAz] = useState(0);
   const [hint, setHint] = useState(false);
   const [failed, setFailed] = useState("");
+  const [open, setOpen] = useState(() => window.innerWidth >= 1280);    // the Layers list
 
   useEffect(() => {
     let timer;
@@ -47,9 +48,9 @@ export default function OceanViewer() {
   const button = `${glass} rounded-xl px-3 py-2 text-xs hover:bg-slate-800/80`;
 
   return (
-    <div ref={stage} className="ocean-stage relative overflow-hidden rounded-2xl border border-white/10 bg-[radial-gradient(ellipse_at_50%_0%,#0b2a4a_0%,#050A14_70%)] text-white">
+    <div ref={stage} className="ocean-stage relative flex flex-col overflow-hidden lg:h-full rounded-2xl border border-white/10 bg-[radial-gradient(ellipse_at_50%_0%,#0b2a4a_0%,#050A14_70%)] text-white">
       <PointSearch />
-      <div className="ocean-canvas relative h-[60vh] min-h-[360px] lg:h-[calc(100vh-7rem)] lg:min-h-[620px]">
+      <div className="ocean-canvas relative h-[60vh] min-h-[380px] flex-1 lg:h-auto lg:min-h-0">
         <div ref={box} className="absolute inset-0" />
         {failed && (
           <p role="alert" className="absolute inset-0 grid place-items-center p-6 text-center">
@@ -59,6 +60,35 @@ export default function OceanViewer() {
         <div className={`pointer-events-none absolute inset-x-0 top-1/2 z-10 text-center transition-opacity ${hint ? "opacity-100" : "opacity-0"}`} aria-hidden="true">
           <span className={`${glass} rounded-xl px-4 py-2 text-sm`}>Hold Ctrl and scroll to zoom</span>
         </div>
+
+        {/* Depth layers: small, in the empty corner above the model, and it can be folded away */}
+        <div className={`absolute left-3 top-16 z-10 w-48 rounded-2xl sm:top-3 p-2 ${glass}`}>
+          <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="layer-list"
+            className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-sm font-semibold hover:bg-white/5">
+            Layers <span className="text-xs font-normal opacity-70">{open ? "Hide" : fmtDepth(data.depths[layer])}</span>
+          </button>
+          {open && (
+            <div id="layer-list" className="mt-1">
+              {BANDS.filter((b) => b.from < maxDepth).map((b) => (
+                <button key={b.id} onClick={() => setDepthIndex(firstLayerIn(data, b))} aria-pressed={b.id === band.id}
+                  title={`${b.name}, ${fmtRange(b)}. A standard depth zone, not calculated from the file.`}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs ${b.id === band.id ? "bg-cyan-400/15 ring-1 ring-cyan-300/50" : "hover:bg-white/5"}`}>
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: b.color, boxShadow: `0 0 8px ${b.color}` }} />
+                  {b.name.replace(" Layer", "")}
+                  <span className="ml-auto tabular-nums opacity-60">{fmtRange(b).replace(/,000/g, "k")}</span>
+                </button>
+              ))}
+              <label className="mt-1.5 block px-2 text-xs">
+                Depth: {fmtDepth(data.depths[layer])}
+                <input type="range" min="0" max={data.depths.length - 1} value={layer}
+                  onChange={(e) => setDepthIndex(+e.target.value)} className="block w-full accent-cyan-400" />
+              </label>
+            </div>
+          )}
+        </div>
+        <p className="pointer-events-none absolute bottom-3 left-3 hidden max-w-64 rounded-xl bg-slate-950/50 px-3 py-2 text-xs text-white/75 sm:block">
+          Click the glowing layer to choose a point. Mountains, forests, ship and waves are illustrations, not data.
+        </p>
 
         <div className="absolute right-3 top-3 flex flex-wrap items-center justify-end gap-2">
           <svg width="44" height="44" viewBox="0 0 48 48" role="img" aria-label="Compass">
@@ -89,23 +119,6 @@ export default function OceanViewer() {
         </div>
       </div>
 
-      <div className="p-4 xl:absolute xl:bottom-3 xl:left-3 xl:w-72 xl:rounded-2xl xl:border xl:border-cyan-300/20 xl:bg-slate-950/70 xl:backdrop-blur-md">
-        <h3 className="text-sm font-semibold">Layers</h3>
-        <p className="mb-2 text-xs opacity-60">Standard depth zones, not calculated from the file</p>
-        {BANDS.filter((b) => b.from < maxDepth).map((b) => (
-          <button key={b.id} onClick={() => setDepthIndex(firstLayerIn(data, b))} aria-pressed={b.id === band.id}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-left text-sm ${b.id === band.id ? "bg-cyan-400/15 ring-1 ring-cyan-300/50" : "hover:bg-white/5"}`}>
-            <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: b.color, boxShadow: `0 0 10px ${b.color}` }} />
-            <span>{b.name} <span className="opacity-60">({fmtRange(b)})</span></span>
-          </button>
-        ))}
-        <label className="mt-2 block text-xs opacity-80">
-          Depth: {fmtDepth(data.depths[layer])}
-          <input type="range" min="0" max={data.depths.length - 1} value={layer}
-            onChange={(e) => setDepthIndex(+e.target.value)} className="mt-1 w-full accent-cyan-400" />
-        </label>
-        <p className="mt-2 text-xs opacity-60">Click the glowing layer to choose a point. The ship, waves and light are illustrations, not data.</p>
-      </div>
     </div>
   );
 }

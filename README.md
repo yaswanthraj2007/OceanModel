@@ -43,7 +43,8 @@ PELAGIOS turns those files into a 3D block of ocean that anyone can explore with
 3. **Scan.** Every cell is read once, one depth at a time to limit memory use. This finds where the water
    stops (the seabed), the strongest current and the deepest point.
 4. **Thin.** A smaller grid is sent to the browser, because the full one is too large to draw smoothly.
-5. **Draw.** Three.js builds the land, seabed, water and data layer, with custom shaders for the water.
+5. **Draw.** Three.js builds the land, seabed, water and data layer, with custom shaders for the water and
+   ground textures and trees made in Blender.
 6. **Inspect.** Selecting a point asks the backend for the profile at that position from the full-detail
    files, along with its mixed layer and thermocline depth.
 
@@ -55,6 +56,7 @@ PELAGIOS turns those files into a 3D block of ocean that anyone can explore with
 | Data processing | xarray, NumPy, netCDF4 | Reading NetCDF files, calculations |
 | Frontend | React 19, Vite | User interface and build |
 | 3D graphics | Three.js, GLSL shaders | Ocean model and water effects |
+| 3D assets | Blender | Ground textures and tree models |
 | Styling | Tailwind CSS, shadcn/ui, Motion | Layout, components, animation |
 | State | Zustand | Shared point, depth and variable |
 | Optional offline scripts | Zarr, Dask, SQLite, MySQL | Local database; not used by the web app |
@@ -134,7 +136,7 @@ The three files may miss a variable or a date; whatever needs it then shows "Not
 - The selected **point, depth and variable** are shared by the model, cards, side panel and flat maps.
 - **Drag** to rotate, **Ctrl + scroll** or **+ / −** to zoom (in full screen, scrolling alone zooms),
   **Reset** to return to the first view.
-- **Layers panel:** jump to a depth zone, or pick an exact depth with the slider.
+- **Layers panel:** jump to a depth zone, or pick an exact depth with the slider. **Hide** folds it away.
 - **Temp / Salinity / Current:** choose what the glowing layer shows. In Current mode, streaks
   move with the water; the bright end leads and longer streaks mean faster flow.
 - **Search boxes** above the model: type a latitude, longitude and depth and press **Find data**. The
@@ -172,8 +174,9 @@ OceanModel/
         └── lib/
             ├── store.js            the shared point, depth and variable
             ├── oceanScene.js       the 3D scene: camera, data layer, streaks, ship, ruler
-            ├── terrain.js          land and seabed shape, colours, coastline
-            ├── oceanMaterials.js   shaders: water surface, water body, caustics, rock
+            ├── terrain.js          land and seabed shape, colours, coastline, tree positions
+            ├── landscape.js        illustrative mountains, deserts and snow line
+            ├── oceanMaterials.js   shaders: water surface, water body, caustics, ground textures, rock
             ├── layers.js           depth zones
             ├── colormaps.js        colour scales
             ├── format.js           text for coordinates, depths and dates
@@ -213,7 +216,9 @@ tab at a time: an upload in a second tab replaces the first one.
   not shown. Only the first time step is used.
 - **Seabed** is the depth where the water data stops, averaged from every cell of the full grid and
   then lightly smoothed. It is eased towards the coast, so do not read exact depths off its shape.
-- **Land is drawn flat**, because the files contain no land elevation. Its colour has no meaning.
+- **Mountains, forests, deserts and snow are illustrations.** The files contain no land elevation, so
+  mountains are placed roughly where the world's main ranges are, with exaggerated heights. Only the
+  coastline comes from the file.
 - **The vertical scale is not true.** Depth is strongly exaggerated and follows a square root, so that
   the upper ocean stays readable. Use the ruler on the left.
 - **Waves, foam, light rays and the ship** are illustrations.
@@ -226,7 +231,9 @@ tab at a time: an upload in a second tab replaces the first one.
 | `SPAN`, `POW` | `oceanScene.js` | Height of the block and how depth is squashed |
 | `N`, `TAIL` | `oceanScene.js` | Number and length of current streaks |
 | `SEABED_PASSES` | `terrain.js` | Seabed smoothing |
-| `LAND_STOPS`, `SEABED_STOPS` | `terrain.js` | Land and seabed colours |
+| `LAND_SCALE`, `MAX_TREES` | `terrain.js` | Mountain height and number of trees |
+| `RANGES`, `DESERTS` | `landscape.js` | Where mountains and deserts are drawn |
+| `LAND_STOPS`, `SEABED_STOPS` | `terrain.js` | Seabed colours, and land colours until the textures load |
 | `MAX_GRID`, `SEABED_GRID` | `ocean_data.py` | Detail sent to the browser |
 
 ## Troubleshooting

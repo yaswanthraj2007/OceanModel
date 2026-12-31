@@ -21,8 +21,7 @@
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, Consolas, monospace;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
+  font: 16px/145% var(--sans);
   color-scheme: light dark;
   color: var(--text);
   background: var(--bg);
@@ -30,10 +29,6 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
 
   --background: oklch(1 0 0);
 
@@ -283,8 +278,19 @@ html.dark .app-header { background: rgba(5, 14, 26, .82); }
 .panel { border-radius: 1rem; border: 1px solid rgba(15, 23, 42, .12); background: rgba(255, 255, 255, .75); }
 html.dark .panel { border-color: rgba(103, 232, 249, .16); background: rgba(8, 24, 42, .72); }
 
-.ocean-stage:fullscreen { border-radius: 0; display: flex; flex-direction: column; }
-.ocean-stage:fullscreen .ocean-canvas { flex: 1; height: auto; min-height: 0; }
+/* On large screens the dashboard fills the window exactly; it only scrolls when the window is short. */
+.dashboard { display: grid; gap: .75rem; }
+@media (min-width: 1024px) {
+  .dashboard {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 19rem;
+    height: calc(100vh - 8.5rem); min-height: 40rem;
+  }
+}
+.dashboard aside { scrollbar-width: thin; }
+.dashboard-map { height: calc(100vh - 8.5rem); min-height: 26rem; }
+
+.ocean-stage:fullscreen { border-radius: 0; }
+.ocean-stage:fullscreen .ocean-canvas { height: auto; min-height: 0; }
 
 @media (max-width: 1180px) {
   .app-header { position: static; }

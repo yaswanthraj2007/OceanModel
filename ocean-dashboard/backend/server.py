@@ -1,4 +1,5 @@
 """FastAPI server: takes NetCDF uploads, returns 3D ocean layers and full-detail profiles."""
+import math
 import shutil
 import tempfile
 import uuid
@@ -82,6 +83,8 @@ def upload_and_build(
 @app.get("/api/data/{data_id}/point")
 def point(data_id: str, lat: float, lon: float):
     """Values at every depth for the grid cell nearest to a position."""
+    if not (math.isfinite(lat) and math.isfinite(lon)):
+        raise HTTPException(status_code=422, detail="Latitude and longitude must be numbers.")
     gone = HTTPException(status_code=410, detail="The server no longer has this file. Please upload it again.")
     with _swap:
         data = _current["data"] if _current["id"] == data_id else None

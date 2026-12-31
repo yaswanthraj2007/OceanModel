@@ -1,4 +1,4 @@
-"""All settings are here. Change them, then run download.py and build_database.py."""
+"""All settings are here. Change them, then download the files and run scripts/build_database.py."""
 from pathlib import Path
 
 ROOT = Path(__file__).parent

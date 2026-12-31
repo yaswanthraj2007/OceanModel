@@ -65,7 +65,7 @@ function FlatMap({ data, variable }) {
   }
 
   return (
-    <div className="flex h-full min-h-[420px] w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#050A14] text-white">
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#050A14] text-white">
       <div className="flex flex-wrap items-center justify-between gap-4 px-5 pt-4">
         <h2 className="text-lg font-semibold">{name} at {depths[layer].toFixed(1)} m</h2>
         <div className="w-56">

@@ -215,7 +215,10 @@ class OceanData:
     def overview(self) -> dict:
         """The thinned grid for the 3D model, plus facts about the whole file."""
         step = max(1, max(len(self.lats), len(self.lons)) // MAX_GRID)
-        sub = self.ds.isel(latitude=slice(None, None, step), longitude=slice(None, None, step)).load()
+        sub = self.ds.isel(latitude=slice(None, None, step), longitude=slice(None, None, step))
+        if min(sub.sizes["latitude"], sub.sizes["longitude"]) < 2:
+            raise ValueError("the area is too narrow to draw as a 3D model")
+        sub = sub.load()
         vars_out = {}
         for v in self.available:
             data = sub[v].values

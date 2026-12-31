@@ -53,3 +53,7 @@ logs/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Blender working files (the exported textures and trees are in the frontend)
+*.blend
+*.blend[0-9]*

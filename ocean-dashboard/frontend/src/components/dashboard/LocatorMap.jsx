@@ -30,8 +30,8 @@ export default function LocatorMap() {
   const left = point && clamp(((point.lon - west) / (east - west || 1)) * 100);
   const top = point && clamp(((north - point.lat) / (north - south || 1)) * 100);
   return (
-    <section className="panel p-4">
-      <h3 className="mb-2 text-base font-semibold">Where it is</h3>
+    <section className="p-4">
+      <h3 className="mb-2 text-base font-semibold">Location</h3>
       <div className="relative overflow-hidden rounded-lg" style={{ aspectRatio: `${seabed.nx} / ${seabed.ny}` }}>
         <canvas ref={canvas} role="img" aria-label="Map of the area covered by the file" className="absolute inset-0 h-full w-full" />
         {point && (
@@ -42,8 +42,7 @@ export default function LocatorMap() {
           </>
         )}
       </div>
-      <div className="mt-1 flex justify-between text-xs opacity-70"><span>{fmtLon(west, 0)}</span><span>{fmtLon(east, 0)}</span></div>
-      <p className="mt-1 text-xs opacity-70">{fmtLat(south, 0)} (bottom) to {fmtLat(north, 0)} (top). Coastline from the file.</p>
+      <div className="mt-1 flex justify-between text-xs opacity-70"><span>{fmtLon(west, 0)}</span><span>{fmtLat(south, 0)} to {fmtLat(north, 0)}</span><span>{fmtLon(east, 0)}</span></div>
     </section>
   );
 }

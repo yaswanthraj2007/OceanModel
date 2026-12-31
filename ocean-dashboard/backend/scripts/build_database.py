@@ -1,7 +1,12 @@
 """Convert the NetCDF files into a Zarr store and a SQLite layer catalog."""
 import sqlite3
+import sys
+from pathlib import Path
+
 import numpy as np
 import xarray as xr
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))    # config.py is one folder up
 import config
 
 parts = [xr.open_dataset(config.RAW_DIR / f"{n}.nc", chunks={"depth": 1})
@@ -38,4 +43,4 @@ for i, depth in enumerate(stored.depth.values):
     print(f"layer {i + 1}/{stored.sizes['depth']}  {depth:.1f} m")
 con.commit()
 con.close()
-print("Database ready. Next: python check.py")
+print("Database ready. Next, if you use MySQL: python load_mysql.py")

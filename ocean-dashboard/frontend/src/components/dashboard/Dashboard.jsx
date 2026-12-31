@@ -5,15 +5,13 @@ import OceanViewer from "@/components/ocean/OceanViewer";
 
 export default function Dashboard() {
   return (
-    <div className="space-y-4">
-      <SummaryCards />
-      <div className="grid gap-4 lg:grid-cols-4">
-        <div className="min-w-0 lg:col-span-3"><OceanViewer /></div>
-        <aside className="grid min-w-0 content-start gap-4 sm:grid-cols-2 lg:grid-cols-1">
-          <PointPanel />
-          <LocatorMap />
-        </aside>
-      </div>
+    <div className="dashboard">
+      <div className="min-w-0 lg:col-span-2"><SummaryCards /></div>
+      <div className="min-h-0 min-w-0"><OceanViewer /></div>
+      <aside className="panel min-h-0 min-w-0 divide-y divide-current/10 overflow-y-auto">
+        <PointPanel />
+        <LocatorMap />
+      </aside>
     </div>
   );
 }

@@ -66,7 +66,7 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="app-header sticky top-0 z-50 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+      <header className="app-header sticky top-0 z-50 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2">
         <Logo />
         <GlassNav active={tab} onChange={changeTab} dark={dark} onToggleTheme={() => setDark((d) => !d)} />
         <div className="flex justify-end lg:w-52">
@@ -84,7 +84,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[2000px] flex-1 flex-col gap-4 px-4 pb-6">
+      <main className="mx-auto flex w-full max-w-[2000px] flex-1 flex-col gap-3 px-4 pb-4">
         {uploading ? (
           <div className="flex flex-1 flex-col justify-center text-center">
             <UploadPanel
@@ -107,7 +107,7 @@ export default function App() {
             {tab === "model" ? (
               <Dashboard key={version} />
             ) : (
-              <div className="h-[calc(100vh-14rem)] min-h-[460px]">
+              <div className="dashboard-map">
                 <MapView2D key={`${version}-${tab}`} data={data} variable={VARIABLE[tab]} />
               </div>
             )}

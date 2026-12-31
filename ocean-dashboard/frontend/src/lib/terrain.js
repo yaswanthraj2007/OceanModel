@@ -1,9 +1,13 @@
 import * as THREE from "three";
+import { landAt, snowLine } from "@/lib/landscape";
 
 // Builds the land and seabed from `data.seabed`, which the backend averages from
-// the full-resolution grid. The files hold no land heights, so land is drawn flat.
+// the full-resolution grid. The files hold no land heights: the coastline is real,
+// but mountains, forests and deserts are illustrations (see landscape.js).
 
-const LAND_HEIGHT = 0.07;    // flat land, just high enough to show its edge
+const LAND_SCALE = 0.07;     // scene units per unit of illustrative land height
+const FINE_GRID = 480;       // the mesh is refined to about this many points on its longer side
+const MAX_TREES = 14000;
 const BEACH_SLOPE = 0.12;   // height change per unit of land share around the waterline
 const SEABED_PASSES = 8;    // light smoothing of the seabed depth
 const COAST_RANGE = 1.5;    // the coast map stores distances up to this many scene units
@@ -11,7 +15,7 @@ const COAST_RANGE = 1.5;    // the coast map stores distances up to this many sc
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // colour stops: [height or depth fraction, colour]
-const LAND_STOPS = [[0, "#dcc48e"], [0.3, "#cdb67c"], [0.75, "#7f9a52"], [1, "#5f8049"]];
+const LAND_STOPS = [[0, "#dcc48e"], [0.05, "#cdb67c"], [0.12, "#6f8a42"], [0.6, "#5f7a45"], [1, "#8a8178"]];
 const SEABED_STOPS = [[0, "#d8c28f"], [0.12, "#b09a72"], [0.4, "#77705f"], [0.7, "#41444a"], [1, "#1b1e25"]];
 const toStops = (list) => list.map(([t, c]) => [t, new THREE.Color(c)]);
 const LAND = toStops(LAND_STOPS), SEABED = toStops(SEABED_STOPS);
@@ -73,12 +77,27 @@ function distanceTo(isTarget, nx, ny, sx, sy) {
   return d;
 }
 
-export function buildTerrain({ seabed, W, H, yOf, maxDepth, baseY }) {
-  const { nx, ny } = seabed;
+// The same grid with `times` as many steps between points, filled in linearly.
+function refine(src, nx, ny, times) {
+  const mx = (nx - 1) * times + 1, my = (ny - 1) * times + 1, out = new Float32Array(mx * my);
+  for (let y = 0; y < my; y++) {
+    const y0 = Math.min(ny - 2, Math.floor(y / times)), fy = y / times - y0;
+    for (let x = 0; x < mx; x++) {
+      const x0 = Math.min(nx - 2, Math.floor(x / times)), fx = x / times - x0, k = y0 * nx + x0;
+      out[y * mx + x] = (src[k] * (1 - fx) + src[k + 1] * fx) * (1 - fy) + (src[k + nx] * (1 - fx) + src[k + nx + 1] * fx) * fy;
+    }
+  }
+  return out;
+}
+
+export function buildTerrain({ seabed, W, H, yOf, maxDepth, baseY, bounds }) {
+  const times = Math.max(1, Math.round(FINE_GRID / Math.max(seabed.nx, seabed.ny)));
+  let coarse = seabed.depth;
+  for (let i = 0; i < SEABED_PASSES; i++) coarse = blur(coarse, seabed.nx, seabed.ny);
+  const nx = (seabed.nx - 1) * times + 1, ny = (seabed.ny - 1) * times + 1;
   const n = nx * ny;
-  const land = blur(blur(seabed.land, nx, ny), nx, ny);
-  let depth = seabed.depth;
-  for (let i = 0; i < SEABED_PASSES; i++) depth = blur(depth, nx, ny);
+  const fine = (list) => blur(blur(refine(list, seabed.nx, seabed.ny, times), nx, ny), nx, ny);
+  const land = fine(blur(seabed.land, seabed.nx, seabed.ny)), depth = fine(coarse);
   const xAt = (ix) => (ix / (nx - 1) - 0.5) * W;
   const zAt = (iy) => (0.5 - iy / (ny - 1)) * H;
   const sx = W / (nx - 1), sy = H / (ny - 1);
@@ -90,7 +109,22 @@ export function buildTerrain({ seabed, W, H, yOf, maxDepth, baseY }) {
   // Height crosses 0 exactly where land = 0.5, with the same gentle slope on both sides.
   // The coast is then a smooth contour between grid points instead of a stair-step
   // along them; cliffs only start a little way from the waterline.
+  const toSea = distanceTo((k) => land[k] < 0.5, nx, ny, sx, sy);
   const height = new Float32Array(n);
+  const climate = new Float32Array(n * 3);      // dryness, snow line (scene height), land share
+  const wood = new Float32Array(n);
+  let rise = new Float32Array(n);       // illustrative land height
+  for (let k = 0; k < n; k++) {
+    const lat = bounds.south + (Math.floor(k / nx) / (ny - 1)) * (bounds.north - bounds.south);
+    climate[k * 3 + 1] = snowLine(lat) * LAND_SCALE;    // also at sea, as the coast blends both sides
+    if (land[k] < 0.5) continue;
+    const lon = bounds.west + ((k % nx) / (nx - 1)) * (bounds.east - bounds.west);
+    const look = landAt(lon, lat);
+    rise[k] = look.height * LAND_SCALE;
+    climate[k * 3] = look.dry;
+    wood[k] = look.wood;
+  }
+  rise = blur(rise, nx, ny);
   for (let k = 0; k < n; k++) {
     const inland = land[k] - 0.5;
     height[k] = inland * BEACH_SLOPE;
@@ -98,29 +132,33 @@ export function buildTerrain({ seabed, W, H, yOf, maxDepth, baseY }) {
       height[k] += yOf(depth[k]) * smooth(0.12, 0.48, -inland) * smooth(0, 0.2, shore[k]);
       height[k] = Math.max(height[k], yOf(maxDepth));
     } else {
-      height[k] += (LAND_HEIGHT - 0.5 * BEACH_SLOPE) * smooth(0.12, 0.48, inland);
+      // the land climbs away from the beach, so the coastline stays where the file has it
+      height[k] = inland * BEACH_SLOPE * 0.5 + rise[k] * smooth(0, 0.22, toSea[k]) * smooth(0.02, 0.3, inland);
     }
+    climate[k * 3 + 2] = land[k];
   }
 
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   for (let k = 0; k < n; k++) pos.set([xAt(k % nx), height[k], zAt((k / nx) | 0)], k * 3);
-  const idx = [];
+  const idx = new Uint32Array((nx - 1) * (ny - 1) * 6);
+  let at = 0;
   for (let iy = 0; iy < ny - 1; iy++) {
     for (let ix = 0; ix < nx - 1; ix++) {
       const a = iy * nx + ix, b = a + 1, c = a + nx, d = c + 1;
-      idx.push(a, b, c, b, d, c);
+      idx.set([a, b, c, b, d, c], at); at += 6;
     }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geometry.setIndex(idx);
+  geometry.setAttribute("climate", new THREE.BufferAttribute(climate, 3));
+  geometry.setIndex(new THREE.BufferAttribute(idx, 1));
   geometry.computeVertexNormals();
 
   const normal = geometry.attributes.normal, c = new THREE.Color();
   for (let k = 0; k < n; k++) {
     const mottled = fbm(pos[k * 3] * 3 + 9, pos[k * 3 + 2] * 3 + 9) - 0.5;
     if (height[k] > 0) {
-      ramp(LAND, Math.max(0, height[k] / LAND_HEIGHT), c);
+      ramp(LAND, Math.min(1, height[k] / (5 * LAND_SCALE)), c);
     } else {
       ramp(SEABED, Math.min(1, Math.max(0, Math.pow(depth[k] / maxDepth, 0.7) + mottled * 0.16)), c);
       // sediment does not settle on steep slopes, so bare basalt shows there
@@ -186,8 +224,30 @@ export function buildTerrain({ seabed, W, H, yOf, maxDepth, baseY }) {
   coastMap.magFilter = coastMap.minFilter = THREE.LinearFilter;
   coastMap.needsUpdate = true;
 
+  // Trees stand on green, gentle land below the tree line, denser where `wood` is high.
+  const trees = [], chance = new Float32Array(n);
+  let total = 0;
+  for (let k = 0; k < n; k++) {
+    const h = height[k], treeLine = Math.min(3.6 * LAND_SCALE, climate[k * 3 + 1] * 0.8);
+    if (h < 0.008 || h > treeLine || land[k] < 0.8 || climate[k * 3] > 0.42 || normal.getY(k) < 0.6) continue;
+    chance[k] = Math.min(1, Math.max(0.06, (wood[k] - 0.36) * 5));
+    total += chance[k];
+  }
+  const perPoint = Math.min(1.6, MAX_TREES / (total || 1));
+  for (let k = 0; k < n; k++) {
+    const x = k % nx, y = (k / nx) | 0;
+    for (let want = chance[k] * perPoint, i = 0; want > 0; want--, i++) {
+      if (hash(x + i * 7.3, y + 3.1) > want) continue;
+      const tx = pos[k * 3] + (hash(x + 5.7, y + i) - 0.5) * sx, tz = pos[k * 3 + 2] + (hash(x + i, y + 8.9) - 0.5) * sy;
+      if (Math.abs(tx) > W / 2 - 0.02 || Math.abs(tz) > H / 2 - 0.02) continue;
+      const cold = height[k] > climate[k * 3 + 1] * 0.42;    // conifers higher up and further from the equator
+      trees.push({ x: tx, y: height[k] - 0.003, z: tz, conifer: cold, size: 0.7 + 0.6 * hash(x + 1.3, y + i * 2.9), tint: hash(x + 9.1, y + i) });
+    }
+  }
+
   return {
     geometry,
+    trees,
     rockWalls: strip((k) => height[k], () => baseY),
     waterWalls: strip(() => 0, (k) => Math.min(0, height[k])),
     contour,

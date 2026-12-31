@@ -31,10 +31,10 @@ function check({ lat, lon, depth }, { bounds: b, depths }) {
 function Box({ id, label, hint, value, onChange, error }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="block text-xs opacity-80">{label}</label>
+      <label htmlFor={id} className="mb-1 block truncate text-xs opacity-80">{label}</label>
       <input id={id} type="text" autoComplete="off" value={value} placeholder={hint}
         onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined}
-        className={`mt-1 w-full rounded-lg border bg-slate-950/60 px-3 py-2 text-sm text-white placeholder:text-white/40 focus:outline-2 focus:outline-cyan-300 ${error ? "border-rose-400" : "border-cyan-300/25"}`} />
+        className={`w-full rounded-lg border bg-slate-950/60 px-3 py-1.5 text-sm text-white placeholder:text-white/40 focus:outline-2 focus:outline-cyan-300 ${error ? "border-rose-400" : "border-cyan-300/25"}`} />
       {error && <p id={`${id}-error`} className="mt-1 text-xs text-rose-300">{error}</p>}
     </div>
   );
@@ -98,12 +98,12 @@ export default function PointSearch() {
   const busy = searched && status === "loading";
   const problem = searched && !busy && !asked && message;
   return (
-    <form onSubmit={submit} noValidate className="border-b border-white/10 p-4" aria-label="Find data at a position">
+    <form onSubmit={submit} noValidate className="border-b border-white/10 px-4 py-3" aria-label="Find data at a position">
       <div className="grid items-start gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
-        <Box id="find-lat" label="Latitude (° N, south is negative)" hint="-14.5" value={form.lat} onChange={change("lat")} error={errors.lat} />
-        <Box id="find-lon" label="Longitude (° E, west is negative)" hint="83" value={form.lon} onChange={change("lon")} error={errors.lon} />
+        <Box id="find-lat" label="Latitude (south is negative)" hint="-14.5" value={form.lat} onChange={change("lat")} error={errors.lat} />
+        <Box id="find-lon" label="Longitude (west is negative)" hint="83" value={form.lon} onChange={change("lon")} error={errors.lon} />
         <Box id="find-depth" label="Depth (m)" hint="100" value={form.depth} onChange={change("depth")} error={errors.depth} />
-        <button disabled={busy} className="rounded-lg bg-cyan-400 px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:opacity-50 sm:mt-5">
+        <button disabled={busy} className="rounded-lg bg-cyan-400 px-5 py-1.5 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:opacity-50 sm:mt-[1.4rem]">
           {busy ? "Searching…" : "Find data"}
         </button>
       </div>

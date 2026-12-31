@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { colorAt, layerValues, rangeOf } from "@/lib/colormaps";
 import { BANDS, bandOf, hasVariable } from "@/lib/layers";
 import { buildTerrain } from "@/lib/terrain";
-import { bodyMaterial, makeWaveNormals, rockMaterial, surfaceMaterial, terrainMaterial } from "@/lib/oceanMaterials";
+import { bodyMaterial, loadGround, makeWaveNormals, rockMaterial, surfaceMaterial, terrainMaterial } from "@/lib/oceanMaterials";
 
 const W = 10;           // block width (west-east)
 const SPAN = 3.8;       // block height (surface to deepest layer)
@@ -52,6 +53,7 @@ const mkLine = (pts, color, opacity = 1) =>
 
 function disposeTree(root) {
   root.traverse((o) => {
+    if (o.isInstancedMesh || o.isLight) o.dispose();    // instance buffers and shadow maps
     o.geometry?.dispose();
     const m = o.material;
     (Array.isArray(m) ? m : [m]).forEach((x) => { if (x) { x.map?.dispose(); x.dispose(); } });
@@ -79,8 +81,8 @@ export function createOceanScene(container, data, opts = {}) {
   // ---------- scene, camera, controls ----------
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 300);
-  const HOME = new THREE.Vector3(9.6, 6.6, 11.6);
-  const TARGET = new THREE.Vector3(0, -SPAN * 0.45, 0);
+  const HOME = new THREE.Vector3(9.1, 6.0, 11.0);
+  const TARGET = new THREE.Vector3(0, -SPAN * 0.55, 0);
   // Narrow screens need more distance to fit the whole block.
   const goHome = () => {
     const fit = Math.max(1, 1.25 / camera.aspect);
@@ -98,17 +100,63 @@ export function createOceanScene(container, data, opts = {}) {
   controls.maxPolarAngle = Math.PI * 0.56;   // do not look from underneath
   controls.minDistance = 5;
   controls.maxDistance = 45;
-  scene.add(new THREE.HemisphereLight(0xdcefff, 0x4a4438, 1.5));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
-  sun.position.set(-9, 7, -8);     // behind the block, so its reflection reaches the camera
+  scene.add(new THREE.HemisphereLight(0xdcefff, 0x5a5240, 1.25));
+  const sun = new THREE.DirectionalLight(0xffecc8, 3.1);
+  sun.position.set(-10, 8.5, 4);    // low and from the side, so that mountains and trees cast shadows
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.015;
+  const reach = Math.hypot(W, H) / 2 + 1;     // the whole block, whatever its shape
+  sun.position.setLength(reach + 8);
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 2 * reach + 16 });
   scene.add(sun);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;    // nothing that casts a shadow moves
+  renderer.shadowMap.needsUpdate = true;
+  // The glint on the water needs a light opposite the camera, behind the block.
+  const glint = new THREE.Vector3(-9, 7, -8);
   const uTime = { value: 0 };
 
   // ---------- 1. land, seabed and the cut-away rock below ----------
-  const terrain = buildTerrain({ seabed: data.seabed, W, H, yOf, maxDepth, baseY: BASE_Y });
-  const ground = new THREE.Mesh(terrain.geometry, terrainMaterial({ uTime, span: SPAN }));
+  const terrain = buildTerrain({ seabed: data.seabed, W, H, yOf, maxDepth, baseY: BASE_Y,
+    // the drawn grid is thinned, so it can end a little before the file does
+    bounds: { south: lats[0], north: lats[ny - 1], west: lons[0], east: lons[nx - 1] },
+  });
+  const groundMaps = loadGround(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const ground = new THREE.Mesh(terrain.geometry, terrainMaterial({ uTime, span: SPAN, ground: groundMaps }));
+  ground.castShadow = ground.receiveShadow = true;
   const rock = new THREE.Mesh(terrain.rockWalls, rockMaterial({ baseY: BASE_Y }));
   scene.add(ground, rock);
+
+  // Forest: two trees modelled in Blender, repeated over the green land.
+  // Without the model file the land simply stays without trees.
+  let disposed = false;
+  new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/trees.glb`).then((file) => {
+    if (disposed) return;
+    const at = new THREE.Object3D(), tint = new THREE.Color();
+    for (const [name, conifer, scale, dark, light] of [
+      ["Broadleaf", false, 0.034, "#2f5a1c", "#6f9a3a"], ["Conifer", true, 0.038, "#1d4424", "#3f6d38"],
+    ]) {
+      const spots = terrain.trees.filter((t) => t.conifer === conifer);
+      const geometry = file.scene.getObjectByName(name).geometry, p = geometry.attributes.position;
+      const shade = new Float32Array(p.count * 3);     // darker towards the ground
+      for (let i = 0; i < p.count; i++) shade.fill(0.45 + 0.6 * Math.min(1, Math.max(0, p.getY(i))), i * 3, i * 3 + 3);
+      geometry.setAttribute("color", new THREE.BufferAttribute(shade, 3));
+      const forest = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }), spots.length);
+      spots.forEach((t, i) => {
+        at.position.set(t.x, t.y, t.z);
+        at.rotation.y = t.tint * 6.28;
+        at.scale.setScalar(scale * t.size);
+        at.updateMatrix();
+        forest.setMatrixAt(i, at.matrix);
+        forest.setColorAt(i, tint.set(dark).lerp(new THREE.Color(light), t.tint));
+      });
+      forest.castShadow = forest.receiveShadow = true;
+      scene.add(forest);
+    }
+    renderer.shadowMap.needsUpdate = true;
+  }).catch((e) => console.warn("The trees could not be loaded.", e));
 
   // ---------- 2. water body and thin lines at the layer boundaries ----------
   const uBand = { value: new THREE.Vector2(0, 0) };    // top and bottom of the active layer
@@ -134,7 +182,7 @@ export function createOceanScene(container, data, opts = {}) {
   surfaceGeo.rotateX(-Math.PI / 2);
   // v = 0 is the south edge, which is the first row of the coast map
   const surface = new THREE.Mesh(surfaceGeo, surfaceMaterial({
-    uTime, normals, coastMap: terrain.coastMap, coastRange: terrain.coastRange, sunDir: sun.position,
+    uTime, normals, coastMap: terrain.coastMap, coastRange: terrain.coastRange, sunDir: glint,
   }));
   surface.renderOrder = 8;
   scene.add(surface);
@@ -360,6 +408,7 @@ export function createOceanScene(container, data, opts = {}) {
     zoom(factor) { controls.dollyIn(factor); },
     resetView() { goHome(); controls.target.copy(TARGET); },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
@@ -369,8 +418,10 @@ export function createOceanScene(container, data, opts = {}) {
       controls.dispose();
       disposeTree(scene);
       normals.dispose();
+      groundMaps.dispose();
       terrain.coastMap.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();    // browsers allow only a few 3D views at a time
       container.removeChild(renderer.domElement);
     },
   };

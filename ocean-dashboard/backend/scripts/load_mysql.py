@@ -1,6 +1,11 @@
 import os
 import sqlite3
+import sys
+from pathlib import Path
+
 import mysql.connector
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))    # config.py is one folder up
 import config
 
 rows = sqlite3.connect(config.SQLITE_PATH).execute(
