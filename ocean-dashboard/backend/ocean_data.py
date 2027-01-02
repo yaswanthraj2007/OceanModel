@@ -279,3 +279,17 @@ class OceanData:
             "mixedLayer": missing if temp is None else mixed_layer_depth(self.depths, temp),
             "thermocline": missing if temp is None else thermocline(self.depths, temp),
         }
+
+    def temperature_at(self, lat: float, lon: float, depth: float) -> dict:
+        """Temperature at an exact depth, on a straight line between the two nearest levels of the grid cell."""
+        p = self.point(lat, lon)
+        temps = p["values"].get("thetao")
+        if temps is None:
+            raise LookupError("There is no temperature in this file.")
+        pairs = [(d, t) for d, t in zip(self.depths, temps) if t is not None]
+        value = None    # below the deepest level with water
+        if pairs and depth <= pairs[-1][0]:
+            value = round(float(np.interp(depth, *zip(*pairs))), 4)
+        dates = self.dates_by_file[0]
+        return {"lat": p["lat"], "lon": p["lon"], "depth": depth, "temperature": value,
+                "data_date": dates[0][:10] if dates else ""}

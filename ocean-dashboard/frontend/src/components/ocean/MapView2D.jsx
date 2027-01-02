@@ -4,8 +4,10 @@ import { cellValue, hasVariable } from "@/lib/layers";
 import { NOT_AVAILABLE } from "@/lib/format";
 import { useOcean } from "@/lib/store";
 
-export default function MapView2D({ data, variable }) {
-  if (hasVariable(data, variable)) return <FlatMap data={data} variable={variable} />;
+// Give `layer` to control the depth from outside; the map then has no slider of its own.
+// markers: [{ lat, lon, letter, color }]
+export default function MapView2D({ data, variable, layer, markers }) {
+  if (hasVariable(data, variable)) return <FlatMap data={data} variable={variable} fixedLayer={layer} markers={markers} />;
   return (
     <div className="panel grid h-full place-items-center p-6 text-center">
       <p>{LABEL[variable][0]}: {NOT_AVAILABLE}</p>
@@ -13,9 +15,9 @@ export default function MapView2D({ data, variable }) {
   );
 }
 
-function FlatMap({ data, variable }) {
-  const { nx, ny, depths } = data;
-  const layer = useOcean((s) => s.depthIndex), setLayer = useOcean((s) => s.setDepthIndex);
+function FlatMap({ data, variable, fixedLayer, markers = [] }) {
+  const { nx, ny, depths, lats, lons } = data;
+  const shared = useOcean((s) => s.depthIndex), layer = fixedLayer ?? shared, setLayer = useOcean((s) => s.setDepthIndex);
   const [hover, setHover] = useState(null);
   const canvas = useRef(null);
   const range = useMemo(() => rangeOf(data, variable), [data, variable]);
@@ -67,7 +69,7 @@ function FlatMap({ data, variable }) {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#050A14] text-white">
       <div className="flex flex-wrap items-center justify-between gap-4 px-5 pt-4">
-        <h2 className="text-lg font-semibold">{name} at {depths[layer].toFixed(1)} m</h2>
+        <h2 className="text-lg font-semibold">{name} at {depths[layer].toFixed(1)} m{fixedLayer != null && <span className="text-sm font-normal opacity-70"> (nearest data level)</span>}</h2>
         <div className="w-56">
           <div className="h-2 rounded" style={{ background: gradientCss(variable) }} />
           <div className="mt-1 flex justify-between text-xs opacity-80">
@@ -88,6 +90,21 @@ function FlatMap({ data, variable }) {
             ))}
           </svg>
         )}
+        {markers.length > 0 && (
+          <svg viewBox={`0 0 ${nx} ${ny}`} className="pointer-events-none absolute inset-4 h-[calc(100%-2rem)] w-[calc(100%-2rem)]">
+            {markers.map((m) => {
+              const x = ((m.lon - lons[0]) / (lons[nx - 1] - lons[0])) * (nx - 1) + 0.5;
+              const y = ny - 0.5 - ((m.lat - lats[0]) / (lats[ny - 1] - lats[0])) * (ny - 1);
+              const r = ny / 32;
+              return (
+                <g key={m.letter}>
+                  <circle cx={x} cy={y} r={r} fill="#050A14" stroke={m.color} strokeWidth={r / 3} />
+                  <text x={x} y={y} dy=".35em" textAnchor="middle" fontSize={r * 1.3} fontWeight="700" fill="#fff">{m.letter}</text>
+                </g>
+              );
+            })}
+          </svg>
+        )}
         {hover && (
           <div className="pointer-events-none absolute right-6 top-6 rounded-xl bg-slate-950/80 px-3 py-2 text-sm backdrop-blur">
             {hover.v == null ? "No water here" : `${hover.v.toFixed(2)} ${unit}`}
@@ -95,11 +112,11 @@ function FlatMap({ data, variable }) {
         )}
       </div>
 
-      <label className="flex items-center gap-4 border-t border-white/10 px-5 py-3 text-sm">
+      {fixedLayer == null && <label className="flex items-center gap-4 border-t border-white/10 px-5 py-3 text-sm">
         <span className="w-32 shrink-0">Depth: {depths[layer].toFixed(1)} m</span>
         <input type="range" min="0" max={depths.length - 1} value={layer}
           onChange={(e) => setLayer(+e.target.value)} className="w-full accent-cyan-400" />
-      </label>
+      </label>}
     </div>
   );
 }

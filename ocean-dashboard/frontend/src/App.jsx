@@ -4,9 +4,11 @@ import UploadPanel from "@/components/dashboard/UploadPanel";
 import Dashboard from "@/components/dashboard/Dashboard";
 import FileInfo from "@/components/dashboard/FileInfo";
 import MapView2D from "@/components/ocean/MapView2D";
+import TemperaturePage from "@/components/temperature/TemperaturePage";
 import { uploadAndBuild } from "@/lib/api";
 import { hasVariable } from "@/lib/layers";
 import { useOcean } from "@/lib/store";
+import { useTemperature } from "@/lib/temperature";
 
 // which variable each flat page shows
 const VARIABLE = { temperature: "thetao", salinity: "so", current: "speed" };
@@ -48,6 +50,7 @@ export default function App() {
     try {
       const result = await uploadAndBuild(files, setProgress);
       loadData(result);
+      useTemperature.getState().reset();      // those places belong to the old file
       setVersion((v) => v + 1);
       setShowUpload(false);             // the model takes the place of the upload page
     } catch (e) {
@@ -106,6 +109,8 @@ export default function App() {
             )}
             {tab === "model" ? (
               <Dashboard key={version} />
+            ) : tab === "temperature" && hasVariable(data, "thetao") ? (
+              <TemperaturePage key={version} data={data} dark={dark} />
             ) : (
               <div className="dashboard-map">
                 <MapView2D key={`${version}-${tab}`} data={data} variable={VARIABLE[tab]} />

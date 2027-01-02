@@ -23,6 +23,7 @@ PELAGIOS turns those files into a 3D block of ocean that anyone can explore with
 - **Summary cards** for surface temperature, mixed layer, thermocline, strongest current and greatest depth
 - A **selected-point panel** with values through the full water column
 - **Search by latitude, longitude and depth**, a locator map and flat maps of each variable
+- A **Temperature page** that compares up to six places by depth, with graphs to download and a history in MySQL
 
 ## How it works
 
@@ -58,6 +59,8 @@ PELAGIOS turns those files into a 3D block of ocean that anyone can explore with
 | 3D graphics | Three.js, GLSL shaders | Ocean model and water effects |
 | 3D assets | Blender | Ground textures and tree models |
 | Styling | Tailwind CSS, shadcn/ui, Motion | Layout, components, animation |
+| Graphs | Recharts | Temperature profiles and comparisons |
+| History | MySQL 8 | Saved temperature comparisons (optional) |
 | State | Zustand | Shared point, depth and variable |
 | Optional offline scripts | Zarr, Dask, SQLite, MySQL | Local database; not used by the web app |
 
@@ -95,7 +98,7 @@ You need Python 3.11 or newer and a recent Node.js (developed with Node 26).
 python -m venv .venv
 .venv\Scripts\python -m pip install -r ocean-dashboard\backend\requirements.txt
 cd ocean-dashboard\frontend
-npm install
+npm install --legacy-peer-deps
 ```
 
 **2. Get the data (first time only).** Create a free account at https://data.marine.copernicus.eu, then
@@ -111,21 +114,32 @@ run these from the project root:
 Change `-t` and `-T` for another date, or use a smaller area for a faster download. All three files must
 cover the same area and date. You can also download them from the website.
 
-**3. Start the backend** in one terminal, from the project root:
+**3. Set up the comparison history (optional, first time only).** Everything except the history on the
+Temperature page works without it. Install MySQL 8, then from the project root:
+
+```powershell
+Copy-Item ocean-dashboard\backend\.env.example ocean-dashboard\backend\.env
+notepad ocean-dashboard\backend\.env
+```
+
+Fill in `MYSQL_PASSWORD` and save. The app creates the `ocean` database and the `temperature_history` table
+by itself. The backend does not need a restart after you change this file.
+
+**4. Start the backend** in one terminal, from the project root:
 
 ```powershell
 cd ocean-dashboard\backend
 ..\..\.venv\Scripts\python server.py
 ```
 
-**4. Start the frontend** in a second terminal, from the project root:
+**5. Start the frontend** in a second terminal, from the project root:
 
 ```powershell
 cd ocean-dashboard\frontend
 npm run dev
 ```
 
-**5. Open http://localhost:5173** and add one file to each upload slot: temperature, salinity and current flow.
+**6. Open http://localhost:5173** and add one file to each upload slot: temperature, salinity and current flow.
 
 The backend runs on http://127.0.0.1:8000. The frontend forwards `/api` requests to it.
 
@@ -143,6 +157,17 @@ The three files may miss a variable or a date; whatever needs it then shows "Not
   nearest model grid cell and depth level are selected, with their distance from what you typed. Values are
   never estimated between grid cells. `-14.5`, `14.5 S` and `14,5 S` all work.
 - **Click the glowing layer** to select a point. A click on the shore moves to water up to 3 cells away.
+
+### Temperature page
+
+- **Add a place:** fill in N or S, E or W, and a depth. The nearest water cell in the file is used, and the
+  list shows how far it is from your position. Add up to six places.
+- **Temperature at an exact depth** lies on a straight line between the two nearest depth levels.
+- **Graphs:** one place in detail, all places by depth, all places at the chosen depth, and the difference
+  from the selected place. Point at a graph to read values, click a depth graph to choose that depth, and
+  click a name in the comparison to hide its line. **PNG** and **JPG** save a graph as a picture.
+- **Save comparison** stores every place in MySQL with S.No, date, coordinates, depth, temperature and the
+  date of the data. **Download CSV** and **Download Excel** export the whole history.
 
 ### How the cards are calculated
 
@@ -163,6 +188,8 @@ OceanModel/
     ├── backend/
     │   ├── server.py               API: upload and point requests, keeps the latest upload
     │   ├── ocean_data.py           reads the files, calculates the seabed, profiles and card values
+    │   ├── history.py              comparison history in MySQL, CSV and Excel export
+    │   ├── .env.example            MySQL settings to copy to .env
     │   ├── config.py               settings for the optional offline database
     │   ├── db.py                   helpers to query that database
     │   ├── scripts/                build the Zarr/SQLite database, copy the summary to MySQL
@@ -170,9 +197,12 @@ OceanModel/
     └── frontend/src/
         ├── App.jsx                 page layout, tabs, upload flow
         ├── components/ocean/       OceanViewer (3D page), PointSearch and MapView2D (flat maps)
+        ├── components/temperature/ Temperature page: form, list, graphs, history table
         ├── components/dashboard/   page layout, file info, cards, point panel, locator map, upload
         └── lib/
             ├── store.js            the shared point, depth and variable
+            ├── temperature.js      the compared places and the graph colours
+            ├── download.js         saves graphs as PNG or JPG
             ├── oceanScene.js       the 3D scene: camera, data layer, streaks, ship, ruler
             ├── terrain.js          land and seabed shape, colours, coastline, tree positions
             ├── landscape.js        illustrative mountains, deserts and snow line
@@ -183,8 +213,8 @@ OceanModel/
             └── api.js              requests to the backend
 ```
 
-The web app does not use `config.py`, `db.py`, `scripts/` or MySQL; it only needs `server.py`
-and `ocean_data.py`.
+The web app does not use `config.py`, `db.py` or `scripts/`; it only needs `server.py`, `ocean_data.py`
+and `history.py`.
 
 ## API
 
@@ -193,6 +223,9 @@ and `ocean_data.py`.
 | GET | `/api/health` | Returns `{"status": "ok"}` |
 | POST | `/api/upload` | Form fields `temperature`, `salinity`, `currents` (`.nc` files) |
 | GET | `/api/data/{id}/point?lat=&lon=` | Full-detail profiles, mixed layer and thermocline at the nearest water cell |
+| POST | `/api/temperature/history` | Saves a comparison: `{"data_id", "depth", "places": [{"lat", "lon"}]}` |
+| GET | `/api/temperature/history` | The newest 500 saved rows and the total number |
+| GET | `/api/temperature/history.csv`, `.xlsx` | The whole history as a file |
 
 The upload response contains:
 
@@ -238,17 +271,19 @@ tab at a time: an upload in a second tab replaces the first one.
 
 ## Troubleshooting
 
-- **"Could not reach the backend server" or "Server error (500)"**: start the backend (step 3) and check
+- **"Could not reach the backend server" or "Server error (500)"**: start the backend (step 4) and check
   http://127.0.0.1:8000/api/health.
 - **"Not available in this file"**: a file is in the wrong slot, or lacks the variable listed under "Where the data comes from".
 - **"The server no longer has this file"**: the backend restarted or another file was uploaded. Upload again.
 - **"The backend is running an older version"**: stop the backend with Ctrl+C, start it again and upload
   again.
+- **A message about MySQL on the Temperature page**: follow what it says, then press **Try again**. See step 3.
 
 ## Secrets
 
-The web app needs no passwords or API keys. The optional MySQL scripts read the password from the
-`MYSQL_PASSWORD` environment variable. `.env` files, data files and databases are excluded by `.gitignore`.
+Only the comparison history needs a password: the one for your own MySQL server. It is read from
+`ocean-dashboard/backend/.env`, or from the `MYSQL_PASSWORD` environment variable, which wins if both are set.
+The optional database scripts read only the environment variable. `.env` files, data files and databases are excluded by `.gitignore`.
 
 ## Data credit
 

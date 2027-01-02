@@ -61,3 +61,25 @@ export async function fetchPoint(id, { lat, lon }) {
   error.status = res.status;
   throw error;
 }
+
+// ---------- history of temperature comparisons (MySQL) ----------
+
+async function history(path = "", options) {
+  let res;
+  try {
+    res = await fetch(`/api/temperature/history${path}`, options);
+  } catch {
+    throw new Error("The backend server could not be reached.");
+  }
+  if (res.ok) return res;
+  const body = await res.json().catch(() => null);
+  throw new Error(typeof body?.detail === "string" ? body.detail : `Server error (${res.status}).`);
+}
+
+export const fetchHistory = async () => (await history()).json();
+export const fetchHistoryFile = async (type) => (await history(`.${type}`)).blob();
+export const saveComparison = (id, depth, places) => history("", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ data_id: id, depth, places: places.map(({ lat, lon }) => ({ lat, lon })) }),
+});

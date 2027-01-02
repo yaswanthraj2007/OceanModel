@@ -7,9 +7,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Lock
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
+import history
 from ocean_data import OceanData
 
 # The latest upload stays on disk while the server runs, so that points can be read in full detail.
@@ -40,7 +42,7 @@ app = FastAPI(title="PELAGIOS Ocean API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],    # other sites must not read the history
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -80,22 +82,74 @@ def upload_and_build(
     return result
 
 
+GONE = "The server no longer has this file. Please upload it again."
+
+
+def _read(data_id: str, read):
+    """Run read(data) on the current upload, and turn its problems into HTTP errors."""
+    with _swap:
+        data = _current["data"] if _current["id"] == data_id else None
+    if data is None:
+        raise HTTPException(status_code=410, detail=GONE)
+    try:
+        return read(data)
+    except KeyError as exc:    # replaced by a newer upload in the meantime
+        raise HTTPException(status_code=410, detail=GONE) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @app.get("/api/data/{data_id}/point")
 def point(data_id: str, lat: float, lon: float):
     """Values at every depth for the grid cell nearest to a position."""
     if not (math.isfinite(lat) and math.isfinite(lon)):
         raise HTTPException(status_code=422, detail="Latitude and longitude must be numbers.")
-    gone = HTTPException(status_code=410, detail="The server no longer has this file. Please upload it again.")
-    with _swap:
-        data = _current["data"] if _current["id"] == data_id else None
-    if data is None:
-        raise gone
+    return _read(data_id, lambda data: data.point(lat, lon))
+
+
+class Place(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-360, le=360)
+
+
+class Comparison(BaseModel):
+    data_id: str
+    depth: float = Field(ge=0, le=12000)
+    places: list[Place] = Field(min_length=1, max_length=6)
+
+
+def _history(use, *args):
     try:
-        return data.point(lat, lon)
-    except LookupError as exc:
-        if isinstance(exc, KeyError):    # replaced by a newer upload in the meantime
-            raise gone from exc
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return use(*args)
+    except history.HistoryUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/temperature/history")
+def save_comparison(c: Comparison):
+    """Store the temperature of every compared place. The values are read from the file here, not sent by the page."""
+    found = _read(c.data_id, lambda data: [data.temperature_at(p.lat, p.lon, c.depth) for p in c.places])
+    return {"saved": _history(history.save, found)}
+
+
+@app.get("/api/temperature/history")
+def list_history():
+    found, total = _history(history.rows, 500)
+    keys = ("sno", "date", "coordinates", "depth", "temperature", "dataDate")
+    return {"total": total, "rows": [dict(zip(keys, row)) for row in found]}
+
+
+@app.get("/api/temperature/history.csv")
+def history_csv():
+    return Response(history.as_csv(_history(history.rows)[0]), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="temperature-history.csv"'})
+
+
+@app.get("/api/temperature/history.xlsx")
+def history_xlsx():
+    return Response(history.as_xlsx(_history(history.rows)[0]),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="temperature-history.xlsx"'})
 
 
 if __name__ == "__main__":
